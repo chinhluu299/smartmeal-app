@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "SmartMeal",
+    "slug": "smartmeal",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "com.smartmeal",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "plugins": [
+      ["expo-camera", { "cameraPermission": "Allow SmartMeal to access your camera to scan the fridge." }]
+    ],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.smartmeal"
+    },
+    "web": {}
+  }
+}
