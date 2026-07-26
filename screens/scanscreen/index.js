@@ -12,7 +12,9 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "react-native-vector-icons/Ionicons";
+import Toast from "react-native-toast-message";
 import { Colors } from "../../resources/Colors";
+import detectionApi from "../../api/detectionApi";
 
 let CameraView = null;
 let useCameraPermissions = null;
@@ -103,10 +105,17 @@ const ScanScreen = ({ navigation }) => {
         quality: 0.8,
         skipProcessing: true,
       });
-      // TODO: pass photo.uri to AI pipeline / next screen
-      console.log("Captured:", photo?.uri);
+      const res = await detectionApi.detectIngredients(photo.uri);
+      // Thay thế (replace) màn camera bằng màn kết quả thay vì push chồng lên,
+      // để back từ kết quả về thẳng trang chủ và không tích tụ nhiều màn scan.
+      navigation.replace("ScanResult", {
+        imageUri: photo.uri,
+        ingredients: res.data?.ingredients || [],
+        referenceObject: res.data?.reference_object || null,
+      });
     } catch (e) {
-      console.warn("Capture failed", e);
+      console.warn("Capture/detect failed", e);
+      Toast.show({ type: "error", text1: "Không nhận diện được ảnh, thử lại nhé" });
     } finally {
       setCapturing(false);
     }
@@ -176,13 +185,13 @@ const ScanScreen = ({ navigation }) => {
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
-        {/* <TouchableOpacity
+        <TouchableOpacity
           onPress={() => navigation.goBack()}
           style={styles.iconBtn}
           activeOpacity={0.7}
         >
           <Ionicons name="chevron-back" size={22} color={DARK} />
-        </TouchableOpacity> */}
+        </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.title}>Scan fridge</Text>
           <Text style={styles.subtitle}>point at the open fridge</Text>

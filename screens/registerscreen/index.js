@@ -7,22 +7,53 @@ import {
   StyleSheet,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
+import { useDispatch } from "react-redux";
+import Toast from "react-native-toast-message";
 import { Colors } from "../../resources/Colors";
 import Back from "../../components/Back";
+import authApi from "../../api/authApi";
+import ActivityIndicatorLoadingPage from "../../components/ActivityIndicatorLoadingPage";
 
 const RegisterScreen = () => {
   const navigation = useNavigation();
+  const dispatch = useDispatch();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isBusy, setIsBusy] = useState(false);
 
-  const handleRegister = () => {
-    // TODO: integrate register API
-    navigation.replace("MainScreen");
+  const handleRegister = async () => {
+    if (!name || !email || !password) {
+      Toast.show({ type: "error", text1: "Vui lòng điền đầy đủ thông tin" });
+      return;
+    }
+    setIsBusy(true);
+    try {
+      const res = await authApi.register({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+      });
+      if (res.data?.success) {
+        dispatch({ type: "UPDATE_USER", payload: res.data.data });
+        // Tài khoản mới -> làm survey để chốt chỉ số dinh dưỡng.
+        navigation.replace("Survey");
+      } else {
+        Toast.show({
+          type: "error",
+          text1: res.data?.message || "Đăng ký thất bại",
+        });
+      }
+    } catch (e) {
+      Toast.show({ type: "error", text1: "Không kết nối được máy chủ" });
+    } finally {
+      setIsBusy(false);
+    }
   };
 
   return (
     <View style={styles.container}>
+      <ActivityIndicatorLoadingPage type={1} isBusy={isBusy} />
       <Back backEvent={() => navigation.goBack()} />
       <Text style={styles.title}>Create account</Text>
 
@@ -52,7 +83,11 @@ const RegisterScreen = () => {
           secureTextEntry
         />
 
-        <TouchableOpacity style={styles.btn} onPress={handleRegister}>
+        <TouchableOpacity
+          style={styles.btn}
+          onPress={handleRegister}
+          disabled={isBusy}
+        >
           <Text style={styles.btnText}>Sign up</Text>
         </TouchableOpacity>
       </View>

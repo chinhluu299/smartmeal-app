@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useCallback } from "react";
 import {
   View,
   Text,
@@ -9,10 +9,12 @@ import {
 } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
-import { useSelector } from "react-redux";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
+import { useSelector, useDispatch } from "react-redux";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import { Colors } from "../../resources/Colors";
+import authApi from "../../api/authApi";
+import { summarizeDay, buildWeek } from "../../utils/nutrition";
 
 const BG = "#FAF7F1";
 const ACCENT = Colors.orange;
@@ -22,7 +24,7 @@ const MUTED = "#8C9491";
 const CalorieRing = ({ value, goal, size = 220, stroke = 18 }) => {
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
-  const progress = Math.min(value / goal, 1);
+  const progress = goal > 0 ? Math.min(value / goal, 1) : 0;
   const offset = circumference * (1 - progress);
 
   return (
@@ -102,6 +104,7 @@ const WeekDot = ({ day, pct, active }) => (
 const HomeScreen = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
+  const dispatch = useDispatch();
   const user = useSelector((state) => state.rootReducer.user);
 
   const today = useMemo(() => {
@@ -111,15 +114,30 @@ const HomeScreen = () => {
     return `${month} ${d.getDate()} · ${weekday}`;
   }, []);
 
-  const week = [
-    { day: "M", pct: 65 },
-    { day: "T", pct: 80 },
-    { day: "W", pct: 72, active: true },
-    { day: "T", pct: 0 },
-    { day: "F", pct: 0 },
-    { day: "S", pct: 0 },
-    { day: "S", pct: 0 },
-  ];
+  // Chỉ số dinh dưỡng thật: mục tiêu (từ survey) + lượng đã nạp hôm nay
+  // (từ daily_logs). Mặc định 0 khi chưa log món nào.
+  const { goals, intake } = useMemo(() => summarizeDay(user), [user]);
+  const week = useMemo(() => buildWeek(user), [user]);
+
+  // Đồng bộ dữ liệu mới nhất từ backend mỗi khi vào màn hình (nếu đã đăng nhập
+  // -> có email). Lấy về daily_logs + chỉ số mới rồi cập nhật redux.
+  useFocusEffect(
+    useCallback(() => {
+      if (!user?.email) return;
+      let active = true;
+      authApi
+        .getUserByEmail(user.email)
+        .then((res) => {
+          if (active && res.data?.success && res.data.data) {
+            dispatch({ type: "UPDATE_USER", payload: res.data.data });
+          }
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }, [user?.email, dispatch])
+  );
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
@@ -143,13 +161,13 @@ const HomeScreen = () => {
         </View>
 
         <View style={styles.ringWrap}>
-          <CalorieRing value={1480} goal={2240} />
+          <CalorieRing value={intake.calories} goal={goals.calories} />
         </View>
 
         <View style={styles.macrosRow}>
-          <MacroCol label="PROTEIN" value={92} goal={140} />
-          <MacroCol label="CARBS" value={118} goal={240} />
-          <MacroCol label="FAT" value={42} goal={70} />
+          <MacroCol label="PROTEIN" value={intake.protein} goal={goals.protein} />
+          <MacroCol label="CARBS" value={intake.carbs} goal={goals.carbs} />
+          <MacroCol label="FAT" value={intake.fat} goal={goals.fat} />
         </View>
 
         <View style={styles.divider} />
@@ -165,7 +183,7 @@ const HomeScreen = () => {
             icon="add"
             label="Log meal"
             bg="#D9EBDA"
-            onPress={() => {}}
+            onPress={() => navigation.navigate("Meals")}
           />
           <ActionTile
             icon="flame-outline"

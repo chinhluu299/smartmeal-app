@@ -13,7 +13,8 @@ import { Colors } from "../resources/Colors";
 
 import HomeScreen from "../screens/homescreen";
 import ProfileScreen from "../screens/profilescreen";
-import EmptyScreen from "../screens/emptyscreen";
+import MealsScreen from "../screens/mealsscreen";
+import ExerciseScreen from "../screens/exercisescreen";
 
 const Tab = createBottomTabNavigator();
 
@@ -117,8 +118,8 @@ function BottomNavigation() {
       screenOptions={{ headerShown: false }}
     >
       <Tab.Screen name="Home" component={HomeScreen} />
-      <Tab.Screen name="Meals" component={EmptyScreen} />
-      <Tab.Screen name="Workout" component={EmptyScreen} />
+      <Tab.Screen name="Meals" component={MealsScreen} />
+      <Tab.Screen name="Workout" component={ExerciseScreen} />
       <Tab.Screen name="Me" component={ProfileScreen} />
     </Tab.Navigator>
   );

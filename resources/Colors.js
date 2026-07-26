@@ -1,6 +1,8 @@
 export const Colors = {
   green: "#39B878",
   black: "#313835",
+  dark: "#448564",
+  darker: "#416153",
   background: "#f1f1f1",
   text_white: "#FFF",
   light_gray: "#E8E9EB",

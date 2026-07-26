@@ -9,17 +9,48 @@ import {
   Platform,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
+import { useDispatch } from "react-redux";
 import { Ionicons } from "@expo/vector-icons";
+import Toast from "react-native-toast-message";
 import { Colors } from "../../resources/Colors";
+import authApi from "../../api/authApi";
+import ActivityIndicatorLoadingPage from "../../components/ActivityIndicatorLoadingPage";
 
 const LoginScreen = () => {
   const navigation = useNavigation();
+  const dispatch = useDispatch();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isBusy, setIsBusy] = useState(false);
 
-  const handleLogin = () => {
-    // TODO: integrate auth API
-    navigation.replace("MainScreen");
+  const handleLogin = async () => {
+    if (!email || !password) {
+      Toast.show({ type: "error", text1: "Vui lòng nhập email và mật khẩu" });
+      return;
+    }
+    setIsBusy(true);
+    try {
+      const res = await authApi.login({ email: email.trim(), password });
+      if (res.data?.success) {
+        const user = res.data.data;
+        dispatch({ type: "UPDATE_USER", payload: user });
+        // User đã hoàn tất survey -> vào app; chưa thì làm survey trước.
+        if (user.first_login === false) {
+          navigation.reset({ index: 0, routes: [{ name: "MainScreen" }] });
+        } else {
+          navigation.replace("Survey");
+        }
+      } else {
+        Toast.show({
+          type: "error",
+          text1: res.data?.message || "Đăng nhập thất bại",
+        });
+      }
+    } catch (e) {
+      Toast.show({ type: "error", text1: "Không kết nối được máy chủ" });
+    } finally {
+      setIsBusy(false);
+    }
   };
 
   return (
@@ -27,6 +58,7 @@ const LoginScreen = () => {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={styles.container}
     >
+      <ActivityIndicatorLoadingPage type={1} isBusy={isBusy} />
       <View style={styles.header}>
         <Text style={styles.title}>Welcome back</Text>
         <Text style={styles.subtitle}>Sign in to continue</Text>
@@ -62,7 +94,11 @@ const LoginScreen = () => {
           />
         </View>
 
-        <TouchableOpacity style={styles.btn} onPress={handleLogin}>
+        <TouchableOpacity
+          style={styles.btn}
+          onPress={handleLogin}
+          disabled={isBusy}
+        >
           <Text style={styles.btnText}>Sign in</Text>
         </TouchableOpacity>
 

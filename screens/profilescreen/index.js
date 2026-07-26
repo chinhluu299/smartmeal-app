@@ -29,6 +29,53 @@ const ProfileScreen = () => {
         <Text style={styles.value}>{user?.email || "—"}</Text>
       </View>
 
+      {user?.tdee ? (
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <View style={styles.col}>
+              <Text style={styles.label}>Height</Text>
+              <Text style={styles.value}>
+                {user.height ? `${user.height} cm` : "—"}
+              </Text>
+            </View>
+            <View style={styles.col}>
+              <Text style={styles.label}>Weight</Text>
+              <Text style={styles.value}>
+                {user.current_weight || user.weight
+                  ? `${user.current_weight || user.weight} kg`
+                  : "—"}
+              </Text>
+            </View>
+            <View style={styles.col}>
+              <Text style={styles.label}>Age</Text>
+              <Text style={styles.value}>{user.age ? `${user.age}` : "—"}</Text>
+            </View>
+          </View>
+
+          <View style={styles.divider} />
+
+          <View style={styles.row}>
+            <View style={styles.col}>
+              <Text style={styles.label}>Goal</Text>
+              <Text style={styles.value}>{user.goal || "—"}</Text>
+            </View>
+            <View style={styles.col}>
+              <Text style={styles.label}>Daily Energy</Text>
+              <Text style={[styles.value, { color: Colors.primary_2, fontWeight: "800" }]}>
+                {user.tdee} kcal
+              </Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={styles.retakeBtn}
+            onPress={() => navigation.navigate("Survey")}
+          >
+            <Text style={styles.retakeText}>Retake survey</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
       <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
         <Text style={styles.logoutText}>Log out</Text>
       </TouchableOpacity>
@@ -53,6 +100,22 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
     borderRadius: 16,
     padding: 18,
+    marginBottom: 16,
+  },
+  row: {
+    flexDirection: "row",
+  },
+  col: {
+    flex: 1,
+  },
+  retakeBtn: {
+    marginTop: 16,
+    alignSelf: "flex-start",
+  },
+  retakeText: {
+    color: Colors.primary_2,
+    fontWeight: "700",
+    fontSize: 13,
   },
   label: {
     fontSize: 12,
