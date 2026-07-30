@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { StyleSheet, TouchableOpacity } from "react-native";
-import { Colors } from "../resources/Colors";
+import { Theme } from "../resources/Colors";
 
 const Back = ({ backEvent }) => {
   return (
@@ -16,17 +16,19 @@ const styles = StyleSheet.create({
     position: "absolute",
     width: 40,
     height: 40,
-    backgroundColor: Colors.third,
+    backgroundColor: Theme.card,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 50,
     top: 50,
     left: 20,
-    borderWidth: 0,
+    borderWidth: 1,
+    borderColor: Theme.border,
   },
   back_control_icon: {
     fontSize: 20,
     fontWeight: "800",
+    color: Theme.text,
   },
 });
 

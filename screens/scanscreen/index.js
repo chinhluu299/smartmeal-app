@@ -26,6 +26,15 @@ try {
   // expo-camera not installed yet
 }
 
+// Nạp mềm giống expo-camera: thiếu thư viện thì nút chọn ảnh báo lỗi thay vì
+// làm sập cả màn hình.
+let ImagePicker = null;
+try {
+  ImagePicker = require("expo-image-picker");
+} catch (e) {
+  // expo-image-picker not installed yet
+}
+
 const ACCENT = Colors.primary_2;
 const DARK = Colors.primary_3;
 const BG = "#F4FBFA";
@@ -38,9 +47,13 @@ const ScanScreen = ({ navigation }) => {
     : [null, () => {}];
 
   const [flash, setFlash] = useState("off");
-  const [mode, setMode] = useState("AI");
   const [capturing, setCapturing] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [frameHeight, setFrameHeight] = useState(0);
+
+  // Đang chụp hoặc đang xử lý ảnh chọn từ máy -> khoá cả hai nút để không chạy
+  // hai lượt nhận diện chồng nhau (mỗi lượt đều điều hướng sang màn kết quả).
+  const busy = capturing || picking;
 
   const scanAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(0)).current;
@@ -97,27 +110,79 @@ const ScanScreen = ({ navigation }) => {
     };
   }, []);
 
+  // Nhận diện 1 ảnh rồi mở màn kết quả. Dùng chung cho cả ảnh chụp và ảnh chọn
+  // từ máy để hai đường đi cho ra đúng một kết quả.
+  const runDetection = async (uri, file) => {
+    const res = await detectionApi.detectIngredients(uri, file);
+    // Thay thế (replace) màn camera bằng màn kết quả thay vì push chồng lên,
+    // để back từ kết quả về thẳng trang chủ và không tích tụ nhiều màn scan.
+    navigation.replace("ScanResult", {
+      imageUri: uri,
+      ingredients: res.data?.ingredients || [],
+      referenceObject: res.data?.reference_object || null,
+    });
+  };
+
   const onShutter = async () => {
-    if (!cameraRef.current || capturing) return;
+    if (!cameraRef.current || busy) return;
     try {
       setCapturing(true);
       const photo = await cameraRef.current.takePictureAsync({
         quality: 0.8,
         skipProcessing: true,
       });
-      const res = await detectionApi.detectIngredients(photo.uri);
-      // Thay thế (replace) màn camera bằng màn kết quả thay vì push chồng lên,
-      // để back từ kết quả về thẳng trang chủ và không tích tụ nhiều màn scan.
-      navigation.replace("ScanResult", {
-        imageUri: photo.uri,
-        ingredients: res.data?.ingredients || [],
-        referenceObject: res.data?.reference_object || null,
-      });
+      await runDetection(photo.uri);
     } catch (e) {
       console.warn("Capture/detect failed", e);
       Toast.show({ type: "error", text1: "Không nhận diện được ảnh, thử lại nhé" });
     } finally {
       setCapturing(false);
+    }
+  };
+
+  const onPickFromGallery = async () => {
+    if (busy) return;
+    if (!ImagePicker) {
+      Toast.show({ type: "error", text1: "Thiếu thư viện expo-image-picker" });
+      return;
+    }
+    try {
+      // Android cần quyền đọc thư viện ảnh; iOS dùng PHPicker nên thường không
+      // hỏi, `granted` vẫn trả true.
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Toast.show({
+          type: "error",
+          text1: "Cần quyền truy cập thư viện ảnh",
+          text2: "Bật quyền trong Cài đặt rồi thử lại nhé",
+        });
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        quality: 0.8,
+        // Backend giải mã bằng cv2.imdecode - KHÔNG đọc được HEIC (định dạng
+        // mặc định của ảnh chụp trên iPhone). "compatible" buộc iOS chuyển sang
+        // JPEG trước khi trả về; trên Android tuỳ chọn này vô hại.
+        preferredAssetRepresentationMode:
+          ImagePicker.UIImagePickerPreferredAssetRepresentationMode?.Compatible,
+      });
+      if (result.canceled) return;
+
+      const asset = result.assets?.[0];
+      if (!asset?.uri) return;
+
+      setPicking(true);
+      await runDetection(asset.uri, {
+        name: asset.fileName || "photo.jpg",
+        type: asset.mimeType || "image/jpeg",
+      });
+    } catch (e) {
+      console.warn("Pick/detect failed", e);
+      Toast.show({ type: "error", text1: "Không nhận diện được ảnh, thử lại nhé" });
+    } finally {
+      setPicking(false);
     }
   };
 
@@ -274,15 +339,25 @@ const ScanScreen = ({ navigation }) => {
 
 
       <View style={[styles.controls, { paddingBottom: insets.bottom + 20 }]}>
-        <TouchableOpacity style={styles.galleryBtn} activeOpacity={0.7}>
-          <Ionicons name="image-outline" size={22} color={DARK} />
+        <TouchableOpacity
+          style={[styles.galleryBtn, busy && styles.btnDisabled]}
+          activeOpacity={0.7}
+          onPress={onPickFromGallery}
+          disabled={busy}
+          accessibilityLabel="Chọn ảnh từ máy"
+        >
+          {picking ? (
+            <ActivityIndicator color={ACCENT} />
+          ) : (
+            <Ionicons name="image-outline" size={22} color={DARK} />
+          )}
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.shutterOuter}
+          style={[styles.shutterOuter, busy && styles.btnDisabled]}
           activeOpacity={0.85}
           onPress={onShutter}
-          disabled={capturing}
+          disabled={busy}
         >
           <LinearGradient
             colors={[ACCENT, DARK]}
@@ -298,45 +373,9 @@ const ScanScreen = ({ navigation }) => {
           </LinearGradient>
         </TouchableOpacity>
 
-        <View style={styles.modeWrap}>
-          <Text style={styles.modeAnnot}>1-tap scan</Text>
-          <View style={styles.modeToggle}>
-            <TouchableOpacity
-              onPress={() => setMode("Auto")}
-              activeOpacity={0.8}
-              style={[
-                styles.modeOption,
-                mode === "Auto" && styles.modeOptionActive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.modeText,
-                  mode === "Auto" && styles.modeTextActive,
-                ]}
-              >
-                Auto
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setMode("AI")}
-              activeOpacity={0.8}
-              style={[
-                styles.modeOption,
-                mode === "AI" && styles.modeOptionAIActive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.modeText,
-                  mode === "AI" && styles.modeTextAIActive,
-                ]}
-              >
-                AI
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        {/* Khoảng trống cân bằng với nút chọn ảnh bên trái để nút chụp nằm
+            đúng giữa màn hình. */}
+        <View style={styles.controlSpacer} />
       </View>
     </View>
   );
@@ -513,20 +552,20 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 0.4,
   },
-  hintText: {
-    textAlign: "center",
-    color: "#506764",
-    fontSize: 13,
-    lineHeight: 19,
-    marginBottom: 18,
-  },
   controls: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
+  btnDisabled: {
+    opacity: 0.55,
+  },
+  // Rộng đúng bằng galleryBtn: hàng điều khiển dùng space-between nên cần một
+  // ô trống đối xứng ở bên phải thì nút chụp mới nằm chính giữa.
+  controlSpacer: {
+    width: 50,
+  },
   galleryBtn: {
-    marginRight: 32,
     width: 50,
     height: 50,
     borderRadius: 16,
@@ -557,46 +596,6 @@ const styles = StyleSheet.create({
     borderRadius: 33,
     alignItems: "center",
     justifyContent: "center",
-  },
-  modeWrap: {
-    alignItems: "center",
-  },
-  modeAnnot: {
-    color: ACCENT,
-    fontSize: 11,
-    fontWeight: "700",
-    marginBottom: 6,
-    letterSpacing: 0.3,
-  },
-  modeToggle: {
-    flexDirection: "row",
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 3,
-    borderWidth: 1,
-    borderColor: "#E2EEEC",
-  },
-  modeOption: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  modeOptionActive: {
-    backgroundColor: "#E0F2F1",
-  },
-  modeOptionAIActive: {
-    backgroundColor: DARK,
-  },
-  modeText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#7A8C8A",
-  },
-  modeTextActive: {
-    color: DARK,
-  },
-  modeTextAIActive: {
-    color: "#fff",
   },
 });
 

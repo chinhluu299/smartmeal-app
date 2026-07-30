@@ -11,7 +11,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { useDispatch, useSelector } from "react-redux";
-import { Colors } from "../../resources/Colors";
+import { Theme } from "../../resources/Colors";
 import { styles } from "./style";
 import macroApi from "../../api/macroApi";
 import ActivityIndicatorLoadingPage from "../../components/ActivityIndicatorLoadingPage";
@@ -327,7 +327,7 @@ const SurveyScreen = () => {
                 onChangeText={handleNumeric}
                 keyboardType="numeric"
                 placeholder={`Enter a number`}
-                placeholderTextColor={Colors.light_gray_2}
+                placeholderTextColor={Theme.muted}
               />
               <Text style={styles.unit}>{current.unit}</Text>
             </View>
@@ -442,7 +442,7 @@ const SurveyScreen = () => {
             <Ionicons
               name="arrow-back"
               size={20}
-              color={step === 0 ? Colors.light_gray_2 : Colors.primary_3}
+              color={step === 0 ? Theme.disabled : Theme.text}
             />
           </TouchableOpacity>
           <TouchableOpacity
@@ -466,7 +466,7 @@ const SurveyScreen = () => {
             onPress={() => setPhase("questions")}
             activeOpacity={0.8}
           >
-            <Ionicons name="arrow-back" size={20} color={Colors.primary_3} />
+            <Ionicons name="arrow-back" size={20} color={Theme.text} />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.next_button}

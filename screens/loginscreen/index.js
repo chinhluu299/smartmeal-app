@@ -12,7 +12,7 @@ import { useNavigation } from "@react-navigation/native";
 import { useDispatch } from "react-redux";
 import { Ionicons } from "@expo/vector-icons";
 import Toast from "react-native-toast-message";
-import { Colors } from "../../resources/Colors";
+import { Colors, Theme } from "../../resources/Colors";
 import authApi from "../../api/authApi";
 import ActivityIndicatorLoadingPage from "../../components/ActivityIndicatorLoadingPage";
 
@@ -66,10 +66,10 @@ const LoginScreen = () => {
 
       <View style={styles.form}>
         <View style={styles.inputBox}>
-          <Ionicons name="mail-outline" size={18} color={Colors.light_gray_2} />
+          <Ionicons name="mail-outline" size={18} color={Theme.muted} />
           <TextInput
             placeholder="Email"
-            placeholderTextColor={Colors.light_gray_2}
+            placeholderTextColor={Theme.muted}
             value={email}
             onChangeText={setEmail}
             style={styles.input}
@@ -79,14 +79,10 @@ const LoginScreen = () => {
         </View>
 
         <View style={styles.inputBox}>
-          <Ionicons
-            name="lock-closed-outline"
-            size={18}
-            color={Colors.light_gray_2}
-          />
+          <Ionicons name="lock-closed-outline" size={18} color={Theme.muted} />
           <TextInput
             placeholder="Password"
-            placeholderTextColor={Colors.light_gray_2}
+            placeholderTextColor={Theme.muted}
             value={password}
             onChangeText={setPassword}
             style={styles.input}
@@ -121,7 +117,7 @@ const LoginScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: Theme.bg,
     paddingHorizontal: 24,
     justifyContent: "center",
   },
@@ -131,11 +127,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontWeight: "800",
-    color: Colors.primary_3,
+    color: Theme.text,
   },
   subtitle: {
     fontSize: 14,
-    color: Colors.light_gray_2,
+    color: Theme.muted,
     marginTop: 6,
   },
   form: {
@@ -145,7 +141,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: Colors.background,
+    backgroundColor: Theme.card,
+    borderWidth: 1,
+    borderColor: Theme.border,
     borderRadius: 12,
     paddingHorizontal: 14,
   },
@@ -153,7 +151,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     paddingVertical: 14,
-    color: Colors.black,
+    color: Theme.text,
   },
   btn: {
     marginTop: 10,
@@ -172,7 +170,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   linkText: {
-    color: Colors.black,
+    color: Theme.muted,
     fontSize: 13,
   },
 });

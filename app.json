@@ -10,7 +10,15 @@
       "**/*"
     ],
     "plugins": [
-      ["expo-camera", { "cameraPermission": "Allow SmartMeal to access your camera to scan the fridge." }]
+      ["expo-camera", { "cameraPermission": "Allow SmartMeal to access your camera to scan the fridge." }],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Cho phép SmartMeal xem thư viện ảnh để bạn chọn ảnh nguyên liệu cần nhận diện.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": true

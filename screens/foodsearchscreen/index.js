@@ -19,7 +19,7 @@ import Ionicons from "react-native-vector-icons/Ionicons";
 import { Colors } from "../../resources/Colors";
 import foodApi from "../../api/foodApi";
 import dailyLogApi from "../../api/dailyLogApi";
-import { toDateKey, scaleNutrients } from "../../utils/nutrition";
+import { toDateKey, scaleNutrients, formatDayLabel } from "../../utils/nutrition";
 
 const DARK = Colors.primary_3;
 const MUTED = "#8C9491";
@@ -58,6 +58,10 @@ const FoodSearchScreen = ({ navigation, route }) => {
 
   // Bữa có thể được truyền sẵn khi bấm "+" ở đúng bữa trong nhật ký.
   const [meal, setMeal] = useState(route.params?.meal || defaultMeal());
+  // Ngày sẽ ghi vào - theo ngày đang xem ở nhật ký (mặc định hôm nay), nhờ vậy
+  // bổ sung được món cho một ngày đã qua nếu hôm đó quên ghi.
+  const logDate = route.params?.date || toDateKey();
+  const isToday = logDate === toDateKey();
 
   const [keyword, setKeyword] = useState("");
   const [results, setResults] = useState(null); // null = chưa tìm lần nào
@@ -178,7 +182,7 @@ const FoodSearchScreen = ({ navigation, route }) => {
         category: "search",
         image: selected.image || null,
       };
-      const res = await dailyLogApi.addFood(user.id, toDateKey(), { food_item, meal });
+      const res = await dailyLogApi.addFood(user.id, logDate, { food_item, meal });
       if (res.data?.success && res.data.data) {
         dispatch({ type: "UPDATE_USER", payload: res.data.data });
       }
@@ -186,6 +190,7 @@ const FoodSearchScreen = ({ navigation, route }) => {
       Toast.show({
         type: "success",
         text1: `Đã thêm ${selected.name} vào bữa ${mealLabel}`,
+        text2: isToday ? undefined : formatDayLabel(logDate),
       });
       closeSheet();
       navigation.goBack();
@@ -232,7 +237,15 @@ const FoodSearchScreen = ({ navigation, route }) => {
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={20} color={DARK} />
         </TouchableOpacity>
-        <Text style={styles.title}>Thêm thực phẩm</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>Thêm thực phẩm</Text>
+          {/* Nhắc rõ đang ghi cho ngày nào khi không phải hôm nay. */}
+          {isToday ? null : (
+            <Text style={styles.subtitle} numberOfLines={1}>
+              Ghi cho {formatDayLabel(logDate)}
+            </Text>
+          )}
+        </View>
       </View>
 
       {/* Chọn bữa sẽ ghi vào */}
@@ -456,6 +469,13 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "900",
     color: DARK,
+  },
+  subtitle: {
+    fontSize: 12,
+    color: Colors.orange,
+    fontWeight: "700",
+    marginTop: 2,
+    textTransform: "capitalize",
   },
   mealRow: {
     flexDirection: "row",

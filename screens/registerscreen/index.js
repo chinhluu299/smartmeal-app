@@ -9,7 +9,7 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import { useDispatch } from "react-redux";
 import Toast from "react-native-toast-message";
-import { Colors } from "../../resources/Colors";
+import { Colors, Theme } from "../../resources/Colors";
 import Back from "../../components/Back";
 import authApi from "../../api/authApi";
 import ActivityIndicatorLoadingPage from "../../components/ActivityIndicatorLoadingPage";
@@ -60,14 +60,14 @@ const RegisterScreen = () => {
       <View style={styles.form}>
         <TextInput
           placeholder="Full name"
-          placeholderTextColor={Colors.light_gray_2}
+          placeholderTextColor={Theme.muted}
           value={name}
           onChangeText={setName}
           style={styles.input}
         />
         <TextInput
           placeholder="Email"
-          placeholderTextColor={Colors.light_gray_2}
+          placeholderTextColor={Theme.muted}
           value={email}
           onChangeText={setEmail}
           style={styles.input}
@@ -76,7 +76,7 @@ const RegisterScreen = () => {
         />
         <TextInput
           placeholder="Password"
-          placeholderTextColor={Colors.light_gray_2}
+          placeholderTextColor={Theme.muted}
           value={password}
           onChangeText={setPassword}
           style={styles.input}
@@ -98,26 +98,28 @@ const RegisterScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: Theme.bg,
     paddingHorizontal: 24,
     paddingTop: 110,
   },
   title: {
     fontSize: 26,
     fontWeight: "800",
-    color: Colors.primary_3,
+    color: Theme.text,
     marginBottom: 24,
   },
   form: {
     gap: 14,
   },
   input: {
-    backgroundColor: Colors.background,
+    backgroundColor: Theme.card,
+    borderWidth: 1,
+    borderColor: Theme.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 14,
     fontSize: 14,
-    color: Colors.black,
+    color: Theme.text,
   },
   btn: {
     marginTop: 10,

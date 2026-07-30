@@ -70,6 +70,29 @@ export const toDateKey = (date = new Date()) => {
   return `${y}-${m}-${d}`;
 };
 
+// Đọc ngược YYYY-MM-DD về Date theo giờ địa phương. KHÔNG dùng
+// `new Date("2026-07-26")` vì chuỗi dạng này được parse theo UTC -> ở múi giờ
+// lệch UTC sẽ ra sai ngày.
+export const parseDateKey = (key) => {
+  const [y, m, d] = String(key).split("-").map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+};
+
+// Dịch một dateKey đi `days` ngày (âm = lùi về quá khứ).
+export const shiftDateKey = (key, days) => {
+  const d = parseDateKey(key);
+  d.setDate(d.getDate() + days);
+  return toDateKey(d);
+};
+
+// Nhãn ngày đầy đủ tiếng Việt, vd "Chủ Nhật, 26 tháng 7".
+export const formatDayLabel = (key) =>
+  parseDateKey(key).toLocaleDateString("vi-VN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+
 // Lấy daily log theo ngày trong danh sách daily_logs của user.
 export const findDailyLog = (dailyLogs = [], dateKey = toDateKey()) => {
   if (!Array.isArray(dailyLogs)) return null;
@@ -81,11 +104,21 @@ export const findDailyLog = (dailyLogs = [], dateKey = toDateKey()) => {
 export const summarizeDay = (user, dateKey = toDateKey()) => {
   const log = findDailyLog(user?.daily_logs, dateKey);
 
+  // Ngày đã qua: dùng mục tiêu đã chốt trong chính log đó (backend lưu lại khi
+  // tạo log) để xem lại đúng mức đặt ra lúc ấy, kể cả khi sau này user đổi mục
+  // tiêu. Hôm nay: dùng mục tiêu hiện tại để phản ánh ngay thay đổi vừa chỉnh.
+  const isPast = dateKey < toDateKey();
+  const goalOf = (logKey, current) =>
+    Math.round((isPast && log?.[logKey]) || current || 0);
+
   const goals = {
-    calories: Math.round(user?.caloric_intake_goal || user?.tdee || 0),
-    protein: Math.round(user?.daily_protein_goal || 0),
-    carbs: Math.round(user?.daily_carb_goal || 0),
-    fat: Math.round(user?.daily_fat_goal || 0),
+    calories: goalOf(
+      "caloric_intake_goal",
+      user?.caloric_intake_goal || user?.tdee
+    ),
+    protein: goalOf("daily_protein_goal", user?.daily_protein_goal),
+    carbs: goalOf("daily_carb_goal", user?.daily_carb_goal),
+    fat: goalOf("daily_fat_goal", user?.daily_fat_goal),
   };
 
   const intake = {
@@ -98,24 +131,74 @@ export const summarizeDay = (user, dateKey = toDateKey()) => {
   return { goals, intake };
 };
 
-// Dữ liệu 7 ngày gần nhất cho biểu đồ tuần: % calo nạp so với mục tiêu.
+// BMI + phân loại WHO. Ngưỡng khớp đúng `compute_bmi` trong
+// smartmeal-api/app/services/workout.py để hồ sơ và bộ gợi ý giáo án không nói
+// hai kiểu khác nhau về cùng một người.
+export const computeBmi = (heightCm, weightKg) => {
+  const h = (heightCm || 0) / 100;
+  if (h <= 0 || !weightKg) return null;
+  const bmi = weightKg / (h * h);
+  let label;
+  if (bmi < 18.5) label = "Thiếu cân";
+  else if (bmi < 25) label = "Bình thường";
+  else if (bmi < 30) label = "Thừa cân";
+  else label = "Béo phì";
+  return { value: Math.round(bmi * 10) / 10, label };
+};
+
+// Các bữa trong một daily log.
+export const MEAL_KEYS = ["breakfast", "lunch", "dinner"];
+
+// Ngày đó có ghi món nào không (log rỗng vẫn được tạo khi ghi buổi tập).
+export const hasFoodLogged = (log) =>
+  MEAL_KEYS.some((k) => (log?.[k] || []).length > 0);
+
+// Dữ liệu tuần hiện tại (T2 -> CN) cho biểu đồ theo dõi.
+// Mỗi ngày dùng mục tiêu riêng của ngày đó qua summarizeDay, nên tuần có đổi
+// mục tiêu giữa chừng vẫn so sánh đúng với mức áp dụng lúc ấy.
 export const buildWeek = (user) => {
-  const labels = ["M", "T", "W", "T", "F", "S", "S"]; // Mon..Sun
+  const labels = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+  const todayKey = toDateKey();
   const today = new Date();
-  // JS getDay(): 0=Sun..6=Sat -> chỉ số Mon-first
+  // JS getDay(): 0=CN..6=T7 -> chỉ số Mon-first
   const mondayIndex = (today.getDay() + 6) % 7;
   const monday = new Date(today);
   monday.setDate(today.getDate() - mondayIndex);
-
-  const goalCalories = user?.caloric_intake_goal || user?.tdee || 0;
 
   return labels.map((day, i) => {
     const d = new Date(monday);
     d.setDate(monday.getDate() + i);
     const key = toDateKey(d);
     const log = findDailyLog(user?.daily_logs, key);
-    const intake = log?.caloric_intake || 0;
-    const pct = goalCalories > 0 ? Math.round((intake / goalCalories) * 100) : 0;
-    return { day, pct, active: i === mondayIndex };
+    const { goals, intake } = summarizeDay(user, key);
+    const pct =
+      goals.calories > 0 ? Math.round((intake.calories / goals.calories) * 100) : 0;
+
+    return {
+      day,
+      dateKey: key,
+      intake: intake.calories,
+      goal: goals.calories,
+      burned: Math.round(log?.calories_burned || 0),
+      pct,
+      logged: hasFoodLogged(log),
+      isToday: key === todayKey,
+      isFuture: key > todayKey,
+    };
   });
+};
+
+// Tổng hợp cả tuần cho các ô chỉ số. Trung bình chỉ tính trên những ngày đã
+// thực sự ghi món - nếu chia cho cả 7 thì ngày chưa ghi sẽ kéo tụt con số.
+export const summarizeWeek = (week = []) => {
+  const loggedDays = week.filter((d) => d.logged);
+  const avgIntake = loggedDays.length
+    ? Math.round(loggedDays.reduce((s, d) => s + d.intake, 0) / loggedDays.length)
+    : 0;
+
+  return {
+    daysLogged: loggedDays.length,
+    avgIntake,
+    totalBurned: week.reduce((s, d) => s + d.burned, 0),
+  };
 };

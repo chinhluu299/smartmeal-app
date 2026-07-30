@@ -28,7 +28,8 @@ const axiosClient = axios.create({
 axiosClient.interceptors.request.use(
   (config) => {
     // Cho phép từng lời gọi tự đặt timeout riêng (vd upload ảnh cần lâu hơn).
-    config.timeout = config.timeout || 10000;
+    // Mặc định 30s: app chạy trên 4G qua tunnel ngrok chậm hơn nhiều so với LAN.
+    config.timeout = config.timeout || 30000;
     return config;
   },
   (error) => Promise.reject(error)

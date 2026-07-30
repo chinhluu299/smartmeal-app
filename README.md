@@ -24,17 +24,29 @@ SmartMeal/
 │   ├── authReducer.js          # LOGIN / LOGOUT / REFRESH / UPDATE
 │   └── userReducer.js          # UPDATE_USER / CLEAR_USER
 ├── resources/
-│   ├── Colors.js               # Bảng màu chung
+│   ├── Colors.js               # Colors (màu thương hiệu) + Theme (nền/thẻ/viền/chữ)
 │   └── Themes.js
 ├── screens/
 │   ├── splashscreen/
 │   ├── loginscreen/
 │   ├── registerscreen/
-│   ├── homescreen/
-│   ├── profilescreen/
-│   └── emptyscreen/
+│   ├── surveyscreen/           # Khảo sát -> TDEE + mục tiêu macro
+│   ├── homescreen/             # Tổng quan ngày/tuần
+│   ├── scanscreen/             # Chụp hoặc chọn ảnh -> nhận diện
+│   ├── scanresultscreen/       # Kết quả nhận diện + ghi nhật ký
+│   ├── foodsearchscreen/       # Tìm thực phẩm theo tên -> ghi nhật ký
+│   ├── mealsscreen/            # Nhật ký theo ngày (thêm / xoá món)
+│   ├── recipedetailscreen/
+│   ├── exercisescreen/
+│   ├── exerciselistscreen/
+│   ├── exercisedetailscreen/
+│   ├── doexercise/
+│   ├── workoutplanscreen/      # Gợi ý giáo án
+│   ├── workoutschedule/        # Lịch tập tuần + đánh dấu đã tập
+│   └── profilescreen/
 └── utils/
-    └── dateUtils.js
+    ├── dateUtils.js
+    └── nutrition.js            # scaleNutrients, summarizeDay, buildWeek, computeBmi...
 ```
 
 ## Bắt đầu

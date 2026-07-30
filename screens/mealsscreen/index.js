@@ -1,22 +1,42 @@
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import { useDispatch, useSelector } from "react-redux";
 import Ionicons from "react-native-vector-icons/Ionicons";
-import { Colors } from "../../resources/Colors";
+import Toast from "react-native-toast-message";
+import { Colors, Theme } from "../../resources/Colors";
 import authApi from "../../api/authApi";
-import { findDailyLog, toDateKey, summarizeDay } from "../../utils/nutrition";
+import dailyLogApi from "../../api/dailyLogApi";
+import {
+  findDailyLog,
+  toDateKey,
+  summarizeDay,
+  parseDateKey,
+  shiftDateKey,
+  formatDayLabel,
+} from "../../utils/nutrition";
 
-const DARK = Colors.primary_3;
-const MUTED = "#8C9491";
-const BG = "#F4FBFA";
+const DARK = Theme.text;
+const MUTED = Theme.muted;
+const BG = Theme.bg;
+
+// Dải ngày để xem lại lịch sử: tối thiểu 30 ngày gần nhất, và luôn kéo dài đủ
+// xa để chạm tới log cũ nhất của user.
+const MIN_STRIP_DAYS = 30;
+// Bề rộng 1 ô ngày + khoảng cách, dùng để tự cuộn ngày đang chọn vào giữa.
+const DAY_CELL_WIDTH = 52;
+const DAY_CELL_GAP = 8;
+
+const WEEKDAY_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
 const MEAL_SECTIONS = [
   { key: "breakfast", label: "Bữa sáng", icon: "sunny-outline" },
@@ -32,26 +52,84 @@ const MACROS = [
 
 const kcalOf = (item) => Math.round(item?.nutrients?.ENERC_KCAL || 0);
 
-const MealsScreen = ({ navigation }) => {
+const MealsScreen = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
   const user = useSelector((state) => state.rootReducer.user);
 
-  // Mở màn tìm thực phẩm, ghim sẵn bữa đang bấm "+".
-  const addFoodTo = (mealKey) => navigation.navigate("FoodSearch", { meal: mealKey });
+  const todayKey = toDateKey();
+  // Ngày đang xem. Giữ nguyên khi rời màn rồi quay lại (vd sau khi thêm món cho
+  // một ngày cũ) để không nhảy về hôm nay và giấu mất món vừa ghi.
+  const [dateKey, setDateKey] = useState(todayKey);
+  const isToday = dateKey === todayKey;
 
-  const dateKey = toDateKey();
+  // Mở sẵn một ngày khi được điều hướng từ biểu đồ tuần ở trang chủ. Xoá param
+  // ngay sau khi áp dụng, nếu không những lần bấm tab Meals sau đó sẽ bị kéo
+  // ngược về ngày cũ còn sót lại trong params.
+  const navDate = route?.params?.date;
+  useEffect(() => {
+    if (!navDate) return;
+    setDateKey(navDate);
+    navigation.setParams({ date: undefined });
+  }, [navDate, navigation]);
+
+  // Mở màn tìm thực phẩm, ghim sẵn bữa đang bấm "+" và ngày đang xem.
+  const addFoodTo = (mealKey) =>
+    navigation.navigate("FoodSearch", { meal: mealKey, date: dateKey });
+
   const log = findDailyLog(user?.daily_logs, dateKey);
-  const { goals, intake } = useMemo(() => summarizeDay(user), [user]);
+  const { goals, intake } = useMemo(() => summarizeDay(user, dateKey), [user, dateKey]);
 
-  const todayLabel = useMemo(() => {
-    const d = new Date();
-    return d.toLocaleDateString("vi-VN", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
+  const dayLabel = useMemo(() => formatDayLabel(dateKey), [dateKey]);
+
+  // Danh sách ngày của dải lịch sử (cũ -> mới, kết thúc ở hôm nay).
+  const stripDays = useMemo(() => {
+    const oldest = (user?.daily_logs || [])
+      .map((l) => l?.date)
+      .filter(Boolean)
+      .sort()[0];
+    let start = shiftDateKey(todayKey, -(MIN_STRIP_DAYS - 1));
+    if (oldest && oldest < start) start = oldest;
+    // Luôn kéo dài tới ngày đang chọn, kể cả khi người dùng bấm mũi tên lùi ra
+    // ngoài phạm vi mặc định - nếu không ngày đang xem sẽ biến mất khỏi dải.
+    if (dateKey < start) start = dateKey;
+
+    const days = [];
+    for (let key = start; key <= todayKey; key = shiftDateKey(key, 1)) {
+      days.push(key);
+    }
+    return days;
+  }, [user?.daily_logs, todayKey, dateKey]);
+
+  // Ngày nào đã ghi món -> hiện chấm trên dải lịch sử.
+  const daysWithFood = useMemo(() => {
+    const set = new Set();
+    (user?.daily_logs || []).forEach((l) => {
+      const hasFood = MEAL_SECTIONS.some((m) => (l?.[m.key] || []).length > 0);
+      if (hasFood && l?.date) set.add(l.date);
     });
-  }, []);
+    return set;
+  }, [user?.daily_logs]);
+
+  // Cuộn ngày đang chọn vào giữa dải. Phụ thuộc vào *chỉ số* (một con số) chứ
+  // không phải mảng stripDays - mảng được tạo lại mỗi lần refetch user, sẽ làm
+  // dải tự cuộn lại và phá thao tác cuộn tay của người dùng.
+  const stripRef = useRef(null);
+  const stripIndex = useMemo(() => stripDays.indexOf(dateKey), [stripDays, dateKey]);
+  useEffect(() => {
+    if (stripIndex < 0) return;
+    const x = Math.max(
+      0,
+      stripIndex * (DAY_CELL_WIDTH + DAY_CELL_GAP) - DAY_CELL_WIDTH * 2
+    );
+    // Chờ dải render xong rồi mới cuộn (lần đầu vào màn).
+    const timer = setTimeout(() => stripRef.current?.scrollTo({ x, animated: true }), 60);
+    return () => clearTimeout(timer);
+  }, [stripIndex]);
+
+  const goPrevDay = () => setDateKey((k) => shiftDateKey(k, -1));
+  // Không cho xem/ghi ngày tương lai.
+  const goNextDay = () => setDateKey((k) => (k < todayKey ? shiftDateKey(k, 1) : k));
 
   // Lấy daily_logs mới nhất từ backend mỗi khi vào màn.
   useFocusEffect(
@@ -72,6 +150,48 @@ const MealsScreen = ({ navigation }) => {
     }, [user?.email, dispatch])
   );
 
+  // Món đang chờ server xoá xong -> khoá nút để không bấm hai lần (lần thứ hai
+  // sẽ mang chỉ số đã cũ và xoá nhầm món khác).
+  const [removing, setRemoving] = useState(null);
+
+  const removeFood = async (mealKey, index, item) => {
+    if (!user?.id) return;
+    setRemoving(`${mealKey}-${index}`);
+    try {
+      const res = await dailyLogApi.removeFood(user.id, dateKey, {
+        meal: mealKey,
+        index,
+        label: item.label || "",
+      });
+      if (res.data?.success && res.data.data) {
+        dispatch({ type: "UPDATE_USER", payload: res.data.data });
+        Toast.show({ type: "success", text1: "Đã xoá món khỏi nhật ký" });
+      } else {
+        Toast.show({
+          type: "error",
+          text1: res.data?.message || "Không xoá được món này",
+        });
+      }
+    } catch (e) {
+      Toast.show({ type: "error", text1: "Xoá thất bại, thử lại nhé" });
+    } finally {
+      setRemoving(null);
+    }
+  };
+
+  // Xoá là thao tác không hoàn tác được (không lưu lại món vừa xoá) nên hỏi lại.
+  const confirmRemove = (mealKey, index, item) => {
+    const name = item.label || item.knownAs || "món này";
+    Alert.alert("Xoá món", `Xoá "${name}" khỏi nhật ký?`, [
+      { text: "Huỷ", style: "cancel" },
+      {
+        text: "Xoá",
+        style: "destructive",
+        onPress: () => removeFood(mealKey, index, item),
+      },
+    ]);
+  };
+
   const isEmpty =
     !log ||
     MEAL_SECTIONS.every((m) => (log[m.key] || []).length === 0);
@@ -84,8 +204,10 @@ const MealsScreen = ({ navigation }) => {
       >
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>Nhật ký hôm nay</Text>
-            <Text style={styles.date}>{todayLabel}</Text>
+            <Text style={styles.title}>
+              {isToday ? "Nhật ký hôm nay" : "Nhật ký"}
+            </Text>
+            <Text style={styles.date}>{dayLabel}</Text>
           </View>
           <TouchableOpacity
             style={styles.addTopBtn}
@@ -97,6 +219,61 @@ const MealsScreen = ({ navigation }) => {
           </TouchableOpacity>
         </View>
 
+        {/* Dải ngày để xem lại lịch sử */}
+        <View style={styles.stripRow}>
+          <TouchableOpacity style={styles.navBtn} onPress={goPrevDay} hitSlop={6}>
+            <Ionicons name="chevron-back" size={18} color={Colors.primary_2} />
+          </TouchableOpacity>
+
+          <ScrollView
+            ref={stripRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.strip}
+          >
+            {stripDays.map((key) => {
+              const d = parseDateKey(key);
+              const selected = key === dateKey;
+              return (
+                <TouchableOpacity
+                  key={key}
+                  style={[styles.dayCell, selected && styles.dayCellSel]}
+                  onPress={() => setDateKey(key)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.dayName, selected && styles.dayTextSel]}>
+                    {WEEKDAY_SHORT[d.getDay()]}
+                  </Text>
+                  <Text style={[styles.dayNum, selected && styles.dayTextSel]}>
+                    {d.getDate()}
+                  </Text>
+                  <View
+                    style={[
+                      styles.dayDot,
+                      daysWithFood.has(key) && styles.dayDotFilled,
+                      selected && daysWithFood.has(key) && styles.dayDotOnSel,
+                      key === todayKey && !daysWithFood.has(key) && styles.dayDotToday,
+                    ]}
+                  />
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          <TouchableOpacity
+            style={[styles.navBtn, isToday && styles.navBtnDisabled]}
+            onPress={goNextDay}
+            disabled={isToday}
+            hitSlop={6}
+          >
+            <Ionicons
+              name="chevron-forward"
+              size={18}
+              color={isToday ? Theme.disabled : Colors.primary_2}
+            />
+          </TouchableOpacity>
+        </View>
+
         {/* Tổng trong ngày */}
         <View style={styles.summaryCard}>
           <View style={styles.summaryTop}>
@@ -105,7 +282,9 @@ const MealsScreen = ({ navigation }) => {
                 {intake.calories}
                 <Text style={styles.summaryCalGoal}> / {goals.calories} kcal</Text>
               </Text>
-              <Text style={styles.summaryLabel}>Đã nạp hôm nay</Text>
+              <Text style={styles.summaryLabel}>
+                {isToday ? "Đã nạp hôm nay" : "Đã nạp trong ngày"}
+              </Text>
             </View>
             <Ionicons name="restaurant" size={26} color="rgba(255,255,255,0.85)" />
           </View>
@@ -134,8 +313,9 @@ const MealsScreen = ({ navigation }) => {
           <View style={styles.emptyBox}>
             <Ionicons name="fast-food-outline" size={40} color="#B7C6C4" />
             <Text style={styles.emptyText}>
-              Chưa có món nào hôm nay.{"\n"}Quét tủ lạnh, hoặc tìm thực phẩm theo tên
-              để thêm vào bữa.
+              {isToday
+                ? "Chưa có món nào hôm nay.\nQuét tủ lạnh, hoặc tìm thực phẩm theo tên để thêm vào bữa."
+                : `Ngày này chưa ghi món nào.\nVẫn có thể bổ sung nếu bạn quên ghi hôm đó.`}
             </Text>
             <TouchableOpacity
               style={styles.emptyBtn}
@@ -172,25 +352,48 @@ const MealsScreen = ({ navigation }) => {
                 {items.length === 0 ? (
                   <Text style={styles.mealEmpty}>Chưa có món</Text>
                 ) : (
-                  items.map((it, idx) => (
-                    <View key={`${section.key}-${idx}`} style={styles.foodRow}>
-                      <View style={styles.foodInfo}>
-                        <Text style={styles.foodName} numberOfLines={1}>
-                          {it.label || it.knownAs || "Món ăn"}
-                        </Text>
-                        {it.serving_grams != null ? (
-                          <Text style={styles.foodGrams}>
-                            {Math.round(it.serving_grams)} g
+                  items.map((it, idx) => {
+                    const rowKey = `${section.key}-${idx}`;
+                    const isRemoving = removing === rowKey;
+                    return (
+                      <View
+                        key={rowKey}
+                        style={[styles.foodRow, isRemoving && styles.foodRowBusy]}
+                      >
+                        <View style={styles.foodInfo}>
+                          <Text style={styles.foodName} numberOfLines={1}>
+                            {it.label || it.knownAs || "Món ăn"}
                           </Text>
-                        ) : it.servings != null ? (
-                          <Text style={styles.foodGrams}>
-                            {it.servings} khẩu phần
-                          </Text>
-                        ) : null}
+                          {it.serving_grams != null ? (
+                            <Text style={styles.foodGrams}>
+                              {Math.round(it.serving_grams)} g
+                            </Text>
+                          ) : it.servings != null ? (
+                            <Text style={styles.foodGrams}>
+                              {it.servings} khẩu phần
+                            </Text>
+                          ) : null}
+                        </View>
+                        <Text style={styles.foodKcal}>{kcalOf(it)} kcal</Text>
+                        <TouchableOpacity
+                          style={styles.foodDeleteBtn}
+                          onPress={() => confirmRemove(section.key, idx, it)}
+                          disabled={removing !== null}
+                          hitSlop={8}
+                        >
+                          {isRemoving ? (
+                            <ActivityIndicator size="small" color={MUTED} />
+                          ) : (
+                            <Ionicons
+                              name="trash-outline"
+                              size={17}
+                              color={removing ? Theme.disabled : Theme.danger}
+                            />
+                          )}
+                        </TouchableOpacity>
                       </View>
-                      <Text style={styles.foodKcal}>{kcalOf(it)} kcal</Text>
-                    </View>
-                  ))
+                    );
+                  })
                 )}
               </View>
             );
@@ -236,6 +439,73 @@ const styles = StyleSheet.create({
     color: MUTED,
     marginTop: 2,
     textTransform: "capitalize",
+  },
+  stripRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 16,
+  },
+  navBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: Theme.border,
+  },
+  navBtnDisabled: {
+    opacity: 0.5,
+  },
+  strip: {
+    gap: DAY_CELL_GAP,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+  },
+  dayCell: {
+    width: DAY_CELL_WIDTH,
+    paddingVertical: 8,
+    borderRadius: 14,
+    alignItems: "center",
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: Theme.border,
+  },
+  dayCellSel: {
+    backgroundColor: Colors.primary_3,
+    borderColor: Colors.primary_3,
+  },
+  dayName: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: MUTED,
+  },
+  dayNum: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: DARK,
+    marginTop: 2,
+  },
+  dayTextSel: {
+    color: "#fff",
+  },
+  dayDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    marginTop: 5,
+    backgroundColor: "transparent",
+  },
+  dayDotFilled: {
+    backgroundColor: Colors.primary_2,
+  },
+  dayDotOnSel: {
+    backgroundColor: "#8FE3DD",
+  },
+  dayDotToday: {
+    backgroundColor: Colors.orange,
   },
   summaryCard: {
     backgroundColor: Colors.primary_3,
@@ -336,7 +606,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginTop: 14,
     borderWidth: 1,
-    borderColor: "#ECE6D8",
+    borderColor: Theme.border,
   },
   mealHeader: {
     flexDirection: "row",
@@ -404,6 +674,16 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
     color: MUTED,
+  },
+  foodRowBusy: {
+    opacity: 0.5,
+  },
+  foodDeleteBtn: {
+    width: 30,
+    height: 30,
+    marginLeft: 4,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
 

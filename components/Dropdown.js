@@ -1,7 +1,7 @@
 import React from "react";
 import { StyleSheet } from "react-native";
 import { Dropdown } from "react-native-element-dropdown";
-import { Colors } from "../resources/Colors";
+import { Theme } from "../resources/Colors";
 
 const DropdownComponent = ({ data, value, setValue, placeholder = "Select item" }) => {
   return (
@@ -31,16 +31,16 @@ const styles = StyleSheet.create({
     marginTop: 5,
     marginBottom: 5,
     height: 50,
-    borderBottomColor: "gray",
+    borderBottomColor: Theme.border,
     borderBottomWidth: 0.5,
   },
   placeholderStyle: {
     fontSize: 14,
-    color: Colors.light_gray_2,
+    color: Theme.muted,
   },
   selectedTextStyle: {
     fontSize: 14,
-    color: Colors.black,
+    color: Theme.text,
   },
   iconStyle: {
     width: 20,

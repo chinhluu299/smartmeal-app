@@ -1,12 +1,12 @@
 import { StyleSheet, Dimensions } from "react-native";
-import { Colors } from "../../resources/Colors";
+import { Colors, Theme } from "../../resources/Colors";
 
 const width = Dimensions.get("window").width;
 
 export const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: Theme.bg,
   },
   // top progress bar (one segment per question)
   progress: {
@@ -23,7 +23,7 @@ export const styles = StyleSheet.create({
     borderRadius: 50,
   },
   step_nonactive: {
-    backgroundColor: Colors.light_gray,
+    backgroundColor: Theme.track,
     height: 6,
     flex: 1,
     borderRadius: 50,
@@ -44,22 +44,22 @@ export const styles = StyleSheet.create({
   question: {
     fontSize: 26,
     fontWeight: "800",
-    color: Colors.primary_3,
+    color: Theme.text,
     marginBottom: 24,
   },
   choice: {
     paddingVertical: 18,
     paddingHorizontal: 20,
-    backgroundColor: Colors.background,
+    backgroundColor: Theme.card,
     borderRadius: 14,
     marginBottom: 12,
     borderWidth: 2,
-    borderColor: "transparent",
+    borderColor: Theme.border,
   },
   choice_active: {
     paddingVertical: 18,
     paddingHorizontal: 20,
-    backgroundColor: "#fff",
+    backgroundColor: Theme.card,
     borderRadius: 14,
     marginBottom: 12,
     borderWidth: 2,
@@ -67,7 +67,7 @@ export const styles = StyleSheet.create({
   },
   choiceText: {
     fontSize: 16,
-    color: Colors.black,
+    color: Theme.text,
     fontWeight: "600",
   },
   choiceText_active: {
@@ -78,7 +78,9 @@ export const styles = StyleSheet.create({
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.background,
+    backgroundColor: Theme.card,
+    borderWidth: 1,
+    borderColor: Theme.border,
     borderRadius: 14,
     paddingHorizontal: 18,
   },
@@ -86,12 +88,12 @@ export const styles = StyleSheet.create({
     flex: 1,
     fontSize: 20,
     paddingVertical: 18,
-    color: Colors.black,
+    color: Theme.text,
     fontWeight: "600",
   },
   unit: {
     fontSize: 16,
-    color: Colors.light_gray_2,
+    color: Theme.muted,
     fontWeight: "700",
   },
   // result
@@ -103,7 +105,7 @@ export const styles = StyleSheet.create({
   },
   resultLabel: {
     fontSize: 14,
-    color: Colors.light_gray_2,
+    color: Theme.muted,
     fontWeight: "600",
     textAlign: "center",
   },
@@ -115,16 +117,15 @@ export const styles = StyleSheet.create({
   },
   resultUnit: {
     fontSize: 16,
-    color: Colors.light_gray_2,
+    color: Theme.muted,
     fontWeight: "600",
     marginBottom: 24,
   },
   resultNote: {
     fontSize: 13,
-    color: Colors.black,
+    color: Theme.muted,
     textAlign: "center",
     lineHeight: 20,
-    opacity: 0.7,
   },
   // bottom buttons
   buttons: {
@@ -142,7 +143,9 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 27,
-    backgroundColor: Colors.background,
+    backgroundColor: Theme.card,
+    borderWidth: 1,
+    borderColor: Theme.border,
   },
   next_button: {
     flex: 1,
@@ -160,7 +163,7 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.light_gray_2,
+    backgroundColor: Theme.disabled,
     borderRadius: 27,
     gap: 6,
   },
@@ -229,7 +232,9 @@ export const styles = StyleSheet.create({
   },
   // parameter cards
   tuneCard: {
-    backgroundColor: Colors.background,
+    backgroundColor: Theme.card,
+    borderWidth: 1,
+    borderColor: Theme.border,
     borderRadius: 16,
     padding: 16,
     marginBottom: 14,
@@ -243,7 +248,7 @@ export const styles = StyleSheet.create({
   tuneLabel: {
     fontSize: 16,
     fontWeight: "800",
-    color: Colors.primary_3,
+    color: Theme.text,
   },
   tuneValue: {
     fontSize: 16,
@@ -252,8 +257,7 @@ export const styles = StyleSheet.create({
   },
   tuneHelp: {
     fontSize: 12,
-    color: Colors.black,
-    opacity: 0.6,
+    color: Theme.muted,
     lineHeight: 17,
     marginBottom: 14,
   },
@@ -265,18 +269,19 @@ export const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: "#fff",
+    backgroundColor: Theme.track,
     alignItems: "center",
     borderWidth: 2,
     borderColor: "transparent",
   },
   segmentActive: {
     borderColor: Colors.primary_2,
+    backgroundColor: Theme.card,
   },
   segmentText: {
     fontSize: 14,
     fontWeight: "700",
-    color: Colors.light_gray_2,
+    color: Theme.muted,
   },
   segmentTextActive: {
     color: Colors.primary_2,
@@ -296,11 +301,11 @@ export const styles = StyleSheet.create({
   resultMacroValue: {
     fontSize: 22,
     fontWeight: "900",
-    color: Colors.primary_3,
+    color: Theme.text,
   },
   resultMacroLabel: {
     fontSize: 12,
-    color: Colors.light_gray_2,
+    color: Theme.muted,
     fontWeight: "600",
     marginTop: 2,
   },

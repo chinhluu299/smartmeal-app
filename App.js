@@ -1,6 +1,6 @@
 import React from "react";
 import { StatusBar } from "expo-status-bar";
-import { NavigationContainer } from "@react-navigation/native";
+import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Provider, useSelector } from "react-redux";
 import { PersistGate } from "redux-persist/integration/react";
@@ -23,8 +23,17 @@ import WorkoutPlanScreen from "./screens/workoutplanscreen";
 import WorkoutScheduleScreen from "./screens/workoutschedule";
 import BottomNavigation from "./navigation/BottomNavigation";
 import Toast from "react-native-toast-message";
+import { Theme } from "./resources/Colors";
 
 const Stack = createNativeStackNavigator();
+
+// Nền mặc định của React Navigation là xám rgb(242,242,242) - nó lộ ra ở mọi
+// khoảng trống navigator tự vẽ (rõ nhất là dải phía sau thanh tab trong suốt).
+// Đổi sang đúng nền của app để không còn mảng xám lạc lõng.
+const AppTheme = {
+  ...DefaultTheme,
+  colors: { ...DefaultTheme.colors, background: Theme.bg },
+};
 
 export default function AppWrapper() {
   return (
@@ -40,7 +49,7 @@ const App = () => {
   const userInfo = useSelector((state) => state.rootReducer.user);
 
   return (
-    <NavigationContainer>
+    <NavigationContainer theme={AppTheme}>
       <StatusBar style="auto" />
       <Stack.Navigator
         initialRouteName={

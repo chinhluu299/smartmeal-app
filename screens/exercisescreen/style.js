@@ -84,13 +84,14 @@ export const styles = StyleSheet.create({
   list: {
     flex: 1,
   },
+  // Thanh tab nổi đè lên nội dung -> chừa chỗ để hàng cuối không bị che.
   listContent: {
     paddingTop: 8,
-    paddingBottom: 24,
+    paddingBottom: 120,
   },
   gridContent: {
     paddingTop: 8,
-    paddingBottom: 24,
+    paddingBottom: 120,
     paddingHorizontal: 6,
   },
   planBanner: {

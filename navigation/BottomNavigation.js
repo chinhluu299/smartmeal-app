@@ -45,7 +45,10 @@ function CustomTabBar({ state, descriptors, navigation }) {
   const insets = useSafeAreaInsets();
 
   return (
+    // box-none: dải bọc chỉ là khung trong suốt, để thao tác chạm rơi xuống nội
+    // dung phía dưới; chỉ thanh bar và nút camera mới nhận chạm.
     <View
+      pointerEvents="box-none"
       style={[styles.barWrapper, { paddingBottom: Math.max(insets.bottom, 10) }]}
     >
       <View style={styles.bar}>
@@ -127,9 +130,21 @@ function BottomNavigation() {
 
 const styles = StyleSheet.create({
   barWrapper: {
+    // Bottom tabs dựng tab bar thành *phần tử anh em* của vùng màn hình trong
+    // một flex column, nên mặc định nó CHIẾM CHỖ THẬT và không hề nổi lên trên:
+    // dải phía sau thanh bar trong suốt lộ ra nền của navigator (mặc định là
+    // xám rgb(242,242,242)). Cho position:absolute để thanh bar ra khỏi luồng
+    // flex -> vùng màn hình cao full và nền của chính màn hình chạy xuống dưới
+    // thanh bar. Các màn trong tab đều đã chừa paddingBottom cho phần này.
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
     backgroundColor: "transparent",
     paddingHorizontal: 14,
-    paddingTop: 0,
+    // Chừa chỗ cho nút camera nhô lên (top: -28). Thiếu paddingTop thì nút nằm
+    // ngoài biên của khung bọc và trên Android sẽ không bấm được nửa trên.
+    paddingTop: 34,
   },
   bar: {
     flexDirection: "row",
